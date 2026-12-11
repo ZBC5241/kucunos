@@ -2001,10 +2001,12 @@ function hasAccessoryIntent(q){
   const strong=['手机壳','保护壳','保护套','皮套','钢化膜','镜头膜','保护膜','贴膜','膜','支架','挂绳','充电器','充电线','数据线','车充','礼盒套装','套装礼盒','配件','智能键盘','单独键盘','单独表带','替换表带','鼠标','触控笔'];
   if(strong.some(w=>flat.includes(norm(w))))return true;
   if(flat.includes('壳')&&!flat.includes('表壳'))return true;
+  if(flat.includes('表带')||flat.includes('键盘'))return true; /* FIX: 裸表带/键盘=配件意图，避免显式搜索被过滤 */
   return false;
 }
 function isAccessoryItem(it){
   const cat=String(it.cat||''),txt=[it.name,it.series,it.color].filter(Boolean).join(' ');
+  if(ACCESSORY_ITEM_STRONG_RE.test(txt))return true; /* FIX: 名字含明确配件词即配件，忽略用友错标品类 */
   if(DEVICE_CATS.has(cat))return false;
   if(isNonSaleStock(it)||cat==='演示机')return ACCESSORY_ITEM_STRONG_RE.test(txt);
   return ACCESSORY_ITEM_GENERAL_RE.test(txt);
@@ -2352,6 +2354,7 @@ function searchInventoryCore(q){
   }
   else if(exactNameHits.length)matched=exactNameHits;
   else matched=skuCatalog.filter(it=>genericMatch(it,tokens));
+  if(!codeIntent&&!hasAccessoryIntent(q))matched=matched.filter(it=>!isAccessoryItem(it)); /* FIX: 查询没写配件词则隐藏所有配件 */
   const conflicts=conflictGroupsForMatched(matched),rows=expandSkuRows(matched);
   const sale=rows.filter(it=>!isNonSaleStock(it)&&saleStockValue(it)>0);
   const demos=rows.filter(it=>isNonSaleStock(it)&&demoStockValue(it)>0);
