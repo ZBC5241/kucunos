@@ -3071,6 +3071,9 @@ html #queryPage .qv62-val.uni-val .pv{
     var pr=P[code],promos=M[code]||[];
     var cost=(window.COST_DATA&&window.COST_DATA.cost)?window.COST_DATA.cost[code]:undefined;
     var s='';
+    /* 18号 2026-12-28 晨哥拍板：本轮任一块没拉到用友最新数据时，价格/直降/成本整块不显示，
+       不沿用旧值、不显示红字告警；后台 DATA_STALE_ALERT + 日志照常留痕，下一轮成功自动恢复。 */
+    if(window.DATA_HOLD){return '';}
     if(!pr||pr.retail==null){s+='<span class="np qv62-val">无价</span>';}
     else{
       var retail=pr.retail;
@@ -3090,9 +3093,9 @@ html #queryPage .qv62-val.uni-val .pv{
       var asof=(window.COST_DATA&&window.COST_DATA.meta)?window.COST_DATA.meta.fetchedAt:'';tip+=' · 数据时点 '+asof+' · 历史成交快照，非实时';
       s+='<span class="cost qv62-val uni-val" title="'+tip+'"><i class="pk">成本</i><i class="pv">'+cost+'</i></span>';
     }
-    /* 数据真实性红线: 抓取失败时显式标红, 绝不拿旧缓存冒充本轮用友真实数据。
-       不带 qv62-val, 故不会被价格眼睛开关遮成圆点 */
-    if(window.DATA_ALERT){s+='<div class="ljc-data-alert" style="color:#ef4444;font-size:11px;line-height:1.4;white-space:normal;margin-top:4px;">⚠️ 数据告警：'+window.DATA_ALERT+'</div>';}
+    /* 2026-12-28 晨哥拍板：失败态已改为 DATA_HOLD 静默隐藏(不显示旧值/不显示红字)。
+       红字仅保留 ?debug=1 排查视图，正常店员页面不出现。 */
+    if(window.DATA_ALERT&&location.search.indexOf('debug=1')>=0){s+='<div class="ljc-data-alert" style="color:#ef4444;font-size:11px;line-height:1.4;white-space:normal;margin-top:4px;">⚠️ 数据告警：'+window.DATA_ALERT+'</div>';}
     return s;
   }
   function applyBox(box,show){
