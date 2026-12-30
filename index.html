@@ -2177,10 +2177,12 @@ function strictDeviceMatch(it,tokens,q,ignoreSpecialVersion=false,queryCtx=null)
 }
 function genericMatch(it,tokens){
   const idx=it._idx;
-  for(const raw of tokens){const t=norm(raw);if(!t)continue;if(isMemoryQueryToken(t))continue;if(!(idx.seriesFlat.includes(t)||idx.nameFlat.includes(t)||idx.codeFlat.includes(t)||idx.colorFlat.includes(t)))return false;}
+  for(const raw of tokens){const t=norm(raw);if(!t)continue;if(isMemoryQueryToken(t))continue;
+    /* 2026-12-30: 纯泛品类词(智慧屏/手机/耳机等)允许按用友品类命中 */
+    if(!(idx.seriesFlat.includes(t)||idx.nameFlat.includes(t)||idx.codeFlat.includes(t)||idx.colorFlat.includes(t)||(GENERIC_DEVICE_WORDS.has(t)&&(idx.catFlat||'').includes(t))))return false;}
   return true;
 }
-function buildIdx(it){return {seriesFlat:norm(it.series||''),nameFlat:norm(it.name||''),codeFlat:norm(it.code||''),colorFlat:norm(it.color||''),memKey:canonicalMemory(it)};}
+function buildIdx(it){return {seriesFlat:norm(it.series||''),nameFlat:norm(it.name||''),codeFlat:norm(it.code||''),colorFlat:norm(it.color||''),catFlat:norm(it.cat||''),memKey:canonicalMemory(it)};}
 
 // 查询索引：严格限定 17 店；同店同 SKU 同库存类型先聚合，避免重复门店/重复计数。
 const scopedInputRows=inventoryData.filter(isQueryScopeRow).map(it=>({...it,_baseStore:normalizeStoreName(it.wh)}));
@@ -2221,7 +2223,8 @@ for(const sku of skuCatalog){
 function isDeviceQueryIntent(q,tokens){
   if(hasAccessoryIntent(q))return false;
   if((tokens||[]).some(isInternalModelCodeToken))return true;
-  const ids=deviceIdentityTokens(tokens);if(!ids.length)return DEVICE_FAMILY_RE.test(String(q||''));
+  // FIX(2026-12-30): 纯泛品类词(智慧屏/手机/耳机/手表/穿戴等)走 genericMatch 按名称/品类命中，避免全库召回
+  const ids=deviceIdentityTokens(tokens);if(!ids.length)return tokens.every(t=>GENERIC_DEVICE_WORDS.has(norm(t)))?false:DEVICE_FAMILY_RE.test(String(q||''));
   const known=hasKnownDeviceIdentityCombo(ids);
   if(known)return true;
   const strongModel=ids.some(t=>/\d/.test(t)&&(/[a-z]/i.test(t)||/[一-龥]/.test(t)));
